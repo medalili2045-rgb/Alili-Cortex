@@ -12,7 +12,7 @@ The independent, provider-agnostic software foundation of **Alili Vayron**.
 - **Neural baseline:** a compact decoder-only causal Transformer implemented directly in PyTorch, initialized from random weights.
 - **Vision pathway (optional):** frozen SigLIP 2 Base image features, a trainable Vayron-width projector, bounded visual tokens, and image-prefix/text multimodal forward pass. Pretrained encoder weights remain third-party assets.
 - **Local inference:** TorchCheckpointAdapter loads a Vayron checkpoint and registers it with ModelRuntime without external APIs.
-- **Training pipeline:** deterministic seed, AdamW, gradient clipping, train/validation split, loss checks, checkpoint save/load, and source/license provenance fields.
+- **Training pipeline:** deterministic seed, AdamW, gradient clipping, train/validation split, loss checks, checkpoint save/load, and source/license provenance fields. A bounded-memory sharded trainer now streams verified JSONL shards, checks every shard and record checksum, enforces an explicit per-record license allow-list, splits by stable document identity, and resumes from checkpoints.
 - **CI:** GitHub Actions test matrix for Python 3.11 and 3.12, including a tiny CPU training and local checkpoint-inference smoke test.
 
 ## Install and test
@@ -31,7 +31,7 @@ Tiny local training example (use only a corpus you are legally allowed to train 
 
     python scripts/train_smoke.py --data corpus.txt --source "your dataset identifier" --license "exact license or permission" --steps 20
 
-The smoke command creates artifacts/vayron-smoke/vayron-small.pt and a JSON report. Register that checkpoint using TorchCheckpointAdapter to run the small local model. This proves only that a small training and inference path executes; it does not establish model quality.
+The smoke command creates artifacts/vayron-smoke/vayron-small.pt and a JSON report. Register that checkpoint using TorchCheckpointAdapter to run the small local model. This proves only that a small training and inference path executes; it does not establish model quality.\n\nFor larger JSONL shard datasets prepared by data_pipeline.py, use the bounded-memory trainer:\n\n    python scripts/train_sharded.py --data data/approved --output artifacts/vayron-sharded --license CC0-1.0 --steps 100\n\nRepeat --license for every approved identifier. The trainer verifies manifest and shard SHA-256 values before training, rejects records outside the explicit allow-list, pins the manifest/policy in checkpoints, and writes a resumable latest-sharded.pt plus a final inference checkpoint. Resume by passing --resume artifacts/vayron-sharded/latest-sharded.pt and increasing --steps. This is still a small baseline trainer, not a distributed or production-scale pretraining system.
 
 Optional image encoder (downloads model files when initialized):
 
