@@ -137,3 +137,57 @@ def save_multimodal_checkpoint(
     finally:
         if temporary.exists():
             temporary.unlink()
+
+
+def load_multimodal_checkpoint(
+    path: str | Path,
+    *,
+    vision,
+    language_model,
+    optimizer: torch.optim.Optimizer | None = None,
+    map_location: str | torch.device = "cpu",
+) -> dict[str, object]:
+    """Restore Vayron projector/language weights and optionally optimizer state.
+
+    The external frozen vision encoder is intentionally never loaded from this
+    checkpoint. Its identity is returned as provenance metadata instead.
+    """
+    source_path = Path(path)
+    if not source_path.is_file():
+        raise FileNotFoundError(f"Multimodal checkpoint not found: {source_path}")
+    try:
+        payload = torch.load(
+            source_path, map_location=map_location, weights_only=True
+        )
+    except (OSError, RuntimeError, ValueError, EOFError) as exc:
+        raise ValueError("Could not safely read multimodal checkpoint") from exc
+    if not isinstance(payload, dict) or payload.get("format_version") != 1:
+        raise ValueError("Unsupported multimodal checkpoint format")
+    step = payload.get("step")
+    if not isinstance(step, int) or isinstance(step, bool) or step < 0:
+        raise ValueError("Multimodal checkpoint has an invalid step")
+    for field in ("source", "license_note", "frozen_vision_model"):
+        if not isinstance(payload.get(field), str) or not payload[field].strip():
+            raise ValueError(f"Multimodal checkpoint is missing {field}")
+    if not isinstance(payload.get("vision_projector"), dict) or not isinstance(
+        payload.get("language_model"), dict
+    ):
+        raise ValueError("Multimodal checkpoint is missing model weights")
+    if optimizer is not None and not isinstance(payload.get("optimizer"), dict):
+        raise ValueError("Multimodal checkpoint is missing optimizer state")
+
+    try:
+        vision.projector.load_state_dict(payload["vision_projector"], strict=True)
+        language_model.load_state_dict(payload["language_model"], strict=True)
+        if optimizer is not None:
+            optimizer.load_state_dict(payload["optimizer"])
+    except (KeyError, RuntimeError, ValueError, TypeError) as exc:
+        raise ValueError("Multimodal checkpoint is incompatible with this model") from exc
+
+    return {
+        "step": step,
+        "source": payload["source"],
+        "license_note": payload["license_note"],
+        "frozen_vision_model": payload["frozen_vision_model"],
+        "optimizer_restored": optimizer is not None,
+    }
