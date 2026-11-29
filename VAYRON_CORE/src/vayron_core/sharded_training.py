@@ -112,14 +112,13 @@ def _batch_stream(root: Path, manifest: dict, allowed: set[str],
                   fraction: float, seed: int, validation: bool):
     while True:
         pending = []
-        found = False
+        yielded = False
         for record in _iter_records(root, manifest, allowed):
             if _is_validation(record, fraction, seed) != validation:
                 continue
             tokens = tokenizer.encode(record["text"])
             if len(tokens) < seq_len + 1:
                 continue
-            found = True
             # Never create a training window across document boundaries.
             for start in range(0, len(tokens) - seq_len, seq_len):
                 window = tokens[start:start + seq_len + 1]
@@ -128,14 +127,15 @@ def _batch_stream(root: Path, manifest: dict, allowed: set[str],
                 pending.append(torch.tensor(window, dtype=torch.long))
                 if len(pending) == batch_size:
                     yield torch.stack(pending)
+                    yielded = True
                     pending = []
         if pending:
-            # Keep only full batches to preserve a stable batch shape.
-            if len(pending) == batch_size:
-                yield torch.stack(pending)
-        if not found:
+            # A final partial batch is valid; batch size need not be constant.
+            yield torch.stack(pending)
+            yielded = True
+        if not yielded:
             split = "validation" if validation else "training"
-            raise ValueError(f"No usable {split} token windows; add more approved records")
+            raise ValueError(f"No usable {split} token batches; add more approved records")
 
 
 def _atomic_save(payload: dict, path: Path) -> None:
@@ -216,8 +216,15 @@ def train_sharded(
             raise ValueError("License policy changed; refusing unsafe resume")
         if saved.get("model_config") != model_config.__dict__:
             raise ValueError("Model configuration changed; refusing unsafe resume")
-        if saved.get("sharded_training_config") != asdict(config):
+        saved_config = dict(saved.get("sharded_training_config", {}))
+        requested_config = asdict(config)
+        # The requested total step target may increase when extending a run.
+        saved_config.pop("steps", None)
+        requested_config.pop("steps", None)
+        if saved_config != requested_config:
             raise ValueError("Training configuration changed; refusing unsafe resume")
+        if config.steps < int(saved.get("global_step", 0)):
+            raise ValueError("New total step target is below the saved training step")
         model.load_state_dict(saved["model_state_dict"], strict=True)
         optimizer.load_state_dict(saved["optimizer_state_dict"])
         global_step = int(saved["global_step"])
