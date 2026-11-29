@@ -39,6 +39,20 @@ Optional image encoder (downloads model files when initialized):
 
 The default SigLIP 2 Base checkpoint is `google/siglip2-base-patch16-224` (Apache-2.0 model card). The adapter freezes that encoder and trains only the Vayron projector by default. Its image tokens must be passed to `VayronLanguageModel.forward_multimodal`; the visual path is a foundation, not a claim of trained image understanding. Set `local_files_only=True` to prevent model downloads.
 
+## Multimodal image-caption training
+
+The optional vision pathway can be trained with paired local images and licensed
+captions using `multimodal_caption_step`. The SigLIP encoder remains frozen;
+the Vayron visual projector and language model receive the optimization step.
+Use `save_multimodal_checkpoint` and `load_multimodal_checkpoint` to persist
+and restore the projector, Vayron language weights, optimizer state, step, and
+data provenance. Frozen third-party encoder weights are deliberately excluded
+from Vayron checkpoints and must be made available separately at inference.
+
+This is a training primitive, not a complete dataset trainer: callers remain
+responsible for lawful data acquisition, batching, epoch scheduling, evaluation,
+and recording the actual source and license of every training corpus.
+
 ## Originality and interoperability
 
 Vayron owns its tokenizer baseline, neural-model definition, orchestration contracts, routing, and memory policy. Third-party frameworks may provide tensor kernels, optimization, or optional tooling, but Vayron checkpoints must be trained from Vayron's own initialization and lawful, documented data. Never relabel third-party weights as original Vayron weights.
