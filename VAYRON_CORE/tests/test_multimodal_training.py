@@ -2,7 +2,11 @@ import pytest
 import torch
 from torch import nn
 
-from vayron_core.multimodal_training import (\n    load_multimodal_checkpoint,\n    multimodal_caption_step,\n    save_multimodal_checkpoint,\n)
+from vayron_core.multimodal_training import (
+    load_multimodal_checkpoint,
+    multimodal_caption_step,
+    save_multimodal_checkpoint,
+)
 from vayron_core.neural import VayronLanguageModel, VayronModelConfig
 
 
