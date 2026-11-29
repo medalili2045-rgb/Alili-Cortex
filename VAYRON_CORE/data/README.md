@@ -60,8 +60,8 @@ Use free-access sources and free compute only. No credit card, paid API, subscri
 - Catalog and policy: documented here.
 - Corpus downloads: not started.
 - License audit: not completed.
-- Streaming/sharded trainer: not implemented yet.
-- Model pretraining on large corpora: not started.
+- Streaming/sharded trainer: implemented for verified JSONL text shards with bounded-memory batching, deterministic document-level train/validation splitting, explicit license allow-lists, resumable checkpoints, and manifest pinning. Language/domain weighted sampling, Parquet support, and distributed training remain future work.
+- Model pretraining on large corpora: not started; the trainer is code-complete as a first bounded-memory baseline, but no large corpus has been downloaded or trained.
 
 ## Multimodal data: images and video are first-class
 
@@ -100,4 +100,4 @@ Discover image and video datasets broadly, including scientific, educational, pu
 - Image/video downloads and safe decoding: not started.
 - Vision encoder and temporal video pathway: not implemented.
 - Multimodal training: not started.
-- Automated tests for the new ingestion utilities are added; they still need to be run in the user's Colab environment before treating this stage as verified.
+- Automated tests for the ingestion utilities and sharded trainer are included in the repository CI; the newly added sharded-trainer tests are awaiting the next CI run.
